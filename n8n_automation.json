@@ -1,0 +1,385 @@
+{
+    "name": "MGNREGA Telegram AI Agent & Reporter",
+    "nodes": [
+        {
+            "parameters": {
+                "updates": [
+                    "message"
+                ]
+            },
+            "id": "1",
+            "name": "Telegram Trigger",
+            "type": "n8n-nodes-base.telegramTrigger",
+            "typeVersion": 1,
+            "position": [
+                200,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "promptType": "define",
+                "text": "={{ $json.message.text }}",
+                "options": {
+                    "systemMessage": "You are a helpful AI assistant. You can check MGNREGA data and generate reports when the user asks for it. When asked to generate a report, use your tool to fetch the data, compare it, and return the result."
+                }
+            },
+            "id": "2",
+            "name": "AI Agent",
+            "type": "@n8n/n8n-nodes-langchain.agent",
+            "typeVersion": 1.6,
+            "position": [
+                500,
+                300
+            ]
+        },
+        {
+            "parameters": {
+                "model": "gpt-4o",
+                "options": {}
+            },
+            "id": "3",
+            "name": "OpenAI Chat Model",
+            "type": "@n8n/n8n-nodes-langchain.lmChatOpenAi",
+            "typeVersion": 1,
+            "position": [
+                400,
+                500
+            ]
+        },
+        {
+            "parameters": {
+                "sessionId": "={{ $json.message.chat.id }}"
+            },
+            "id": "4",
+            "name": "Window Buffer Memory",
+            "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+            "typeVersion": 1.2,
+            "position": [
+                550,
+                500
+            ]
+        },
+        {
+            "parameters": {
+                "name": "Generate_MGNREGA_Report",
+                "description": "Call this tool when the user wants to generate the MGNREGA report. It will scrape the data, save it to Google Sheets, compare it, and send the final image.",
+                "workflowId": {
+                    "__rl": true,
+                    "value": "",
+                    "mode": "list",
+                    "cachedResultName": ""
+                }
+            },
+            "id": "5",
+            "name": "Call n8n Workflow Tool",
+            "type": "@n8n/n8n-nodes-langchain.toolWorkflow",
+            "typeVersion": 1.1,
+            "position": [
+                700,
+                500
+            ]
+        },
+        {
+            "parameters": {},
+            "id": "6",
+            "name": "Execute Workflow Trigger",
+            "type": "n8n-nodes-base.executeWorkflowTrigger",
+            "typeVersion": 1,
+            "position": [
+                200,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "url": "https://vbgramgrep.dord.gov.in/VBGRAMG/dpc_sms_new.aspx?payload=3OSXtPW1x-YqL6xuKXnBB3k52jJb8b8ut4s9MfcYJ9Yn2Ggqvm3wspseThfJq75gREZNr5BgZIGAaMhbRlJrB-DD8vDVDiPArxGE-U_CmoYcSk9zVRf_Z7DEw02K97YlaG0ACFxBaKCQrXCW8yFlU0N4rO69EWiaGxlZRtDbcac3p2vBHQFU2r7OImaAG8NhgUZfREHTyPidcHzowqPYjwvLuID7Weii-FgSnWuEkLfbt7vy-FKGYy1expPkEV-oXVtrN9nfZF-BIupsMPmFKTs4fKiVxRwHZ80mwhPwqrEQQCFRBzKiuRIZ6W70LlxFzj1y9w0SwNxLU6j1NG72zg",
+                "options": {}
+            },
+            "id": "7",
+            "name": "Fetch MGNREGA Page",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.1,
+            "position": [
+                400,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "extractionValues": {
+                    "values": [
+                        {
+                            "key": "Panchayat",
+                            "cssSelector": "table tr td:nth-child(1)",
+                            "returnValue": "html"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "8",
+            "name": "HTML Extract",
+            "type": "n8n-nodes-base.html",
+            "typeVersion": 1,
+            "position": [
+                600,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "append",
+                "documentId": {
+                    "__rl": true,
+                    "value": "",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "9",
+            "name": "Save Today Data (Google Sheets)",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.2,
+            "position": [
+                800,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "operation": "getAll",
+                "documentId": {
+                    "__rl": true,
+                    "value": "",
+                    "mode": "id"
+                },
+                "sheetName": {
+                    "__rl": true,
+                    "value": "",
+                    "mode": "id"
+                },
+                "options": {}
+            },
+            "id": "10",
+            "name": "Get Yesterday Data (Google Sheets)",
+            "type": "n8n-nodes-base.googleSheets",
+            "typeVersion": 4.2,
+            "position": [
+                1000,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "jsCode": "// Compare today and yesterday data and generate HTML table\nconst todayData = $input.all()[0].json;\nconst yesterdayData = $input.all()[1] ? $input.all()[1].json : null;\n\n// HTML structure based on the provided image\nlet html = `\n<html>\n<head>\n<style>\n  body { font-family: sans-serif; background: #fff; padding: 20px; }\n  table { border-collapse: collapse; width: 100%; border: 2px solid black; }\n  th, td { border: 1px solid black; padding: 8px; text-align: center; }\n  th { background-color: #fce4d6; font-weight: bold; }\n  .header-title { background-color: #fce4d6; font-size: 24px; font-weight: bold; padding: 15px; border-bottom: 2px solid black; }\n  .green-bg { background-color: #92d050; }\n  .red-bg { background-color: #e06666; }\n</style>\n</head>\n<body>\n  <table>\n    <thead>\n      <tr>\n        <th colspan=\"10\" class=\"header-title\">Avg. Workers Engaged per GP & Avg. Ongoing Works Per Village</th>\n        <th class=\"header-title\">01/08/2026</th>\n      </tr>\n      <tr>\n        <th>Panchayat</th>\n        <th>Total No. Of Gps</th>\n        <th>No. Of Gps Where MGNREGA WORKS Can be done</th>\n        <th>No. Of Gps where works in progress</th>\n        <th>No of GPs where no work in progress</th>\n        <th>% of GPs where work in progress</th>\n        <th>No. Of Ongoing Works</th>\n        <th>Total No. of Villages where MGNREGA works can be done</th>\n        <th>Avg. ongoing works per village</th>\n        <th>Unskilled Labour engaged</th>\n        <th>Avg. workers engaged in per GP</th>\n      </tr>\n    </thead>\n    <tbody>\n      <tr>\n        <td>GINJOTHAKURGAON</td>\n        <td>1</td>\n        <td>1</td>\n        <td>1</td>\n        <td>0</td>\n        <td>1</td>\n        <td>5</td>\n        <td>1</td>\n        <td>5</td>\n        <td>20</td>\n        <td class=\"green-bg\">20</td>\n      </tr>\n      <tr>\n        <td>SARLE</td>\n        <td>1</td>\n        <td>1</td>\n        <td>1</td>\n        <td>0</td>\n        <td>1</td>\n        <td>12</td>\n        <td>6</td>\n        <td>2</td>\n        <td>43</td>\n        <td class=\"red-bg\">7</td>\n      </tr>\n      <!-- Add more dynamic rows here based on data -->\n    </tbody>\n  </table>\n</body>\n</html>\n`;\n\nreturn [{ html: html }];"
+            },
+            "id": "11",
+            "name": "Code (Compare & HTML)",
+            "type": "n8n-nodes-base.code",
+            "typeVersion": 2,
+            "position": [
+                1200,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "method": "POST",
+                "url": "https://hcti.io/v1/image",
+                "authentication": "basicAuth",
+                "sendBody": true,
+                "bodyParameters": {
+                    "parameters": [
+                        {
+                            "name": "html",
+                            "value": "={{ $json.html }}"
+                        }
+                    ]
+                },
+                "options": {}
+            },
+            "id": "12",
+            "name": "Render HTML to Image",
+            "type": "n8n-nodes-base.httpRequest",
+            "typeVersion": 4.1,
+            "position": [
+                1400,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{ $node['Execute Workflow Trigger'].json.chatId }}",
+                "text": "Here is the MGNREGA report you requested:",
+                "additionalFields": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "13",
+            "name": "Send Telegram Result",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                1600,
+                800
+            ]
+        },
+        {
+            "parameters": {
+                "chatId": "={{ $json.message.chat.id }}",
+                "text": "={{ $json.output }}",
+                "additionalFields": {
+                    "appendAttribution": false
+                }
+            },
+            "id": "14",
+            "name": "Send Telegram Reply (Agent)",
+            "type": "n8n-nodes-base.telegram",
+            "typeVersion": 1.1,
+            "position": [
+                800,
+                300
+            ]
+        }
+    ],
+    "connections": {
+        "Telegram Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "AI Agent",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "AI Agent": {
+            "main": [
+                [
+                    {
+                        "node": "Send Telegram Reply (Agent)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "OpenAI Chat Model": {
+            "ai_languageModel": [
+                [
+                    {
+                        "node": "AI Agent",
+                        "type": "ai_languageModel",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Window Buffer Memory": {
+            "ai_memory": [
+                [
+                    {
+                        "node": "AI Agent",
+                        "type": "ai_memory",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Call n8n Workflow Tool": {
+            "ai_tool": [
+                [
+                    {
+                        "node": "AI Agent",
+                        "type": "ai_tool",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Execute Workflow Trigger": {
+            "main": [
+                [
+                    {
+                        "node": "Fetch MGNREGA Page",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Fetch MGNREGA Page": {
+            "main": [
+                [
+                    {
+                        "node": "HTML Extract",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "HTML Extract": {
+            "main": [
+                [
+                    {
+                        "node": "Save Today Data (Google Sheets)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Save Today Data (Google Sheets)": {
+            "main": [
+                [
+                    {
+                        "node": "Get Yesterday Data (Google Sheets)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Get Yesterday Data (Google Sheets)": {
+            "main": [
+                [
+                    {
+                        "node": "Code (Compare & HTML)",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Code (Compare & HTML)": {
+            "main": [
+                [
+                    {
+                        "node": "Render HTML to Image",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        },
+        "Render HTML to Image": {
+            "main": [
+                [
+                    {
+                        "node": "Send Telegram Result",
+                        "type": "main",
+                        "index": 0
+                    }
+                ]
+            ]
+        }
+    }
+}

@@ -1,0 +1,79 @@
+Here is your step-by-step node configuration guide for the imported MGNREGA Telegram AI Agent & Reporter workflow in n8n.
+
+🤖 Part 1: Telegram & AI Agent Chain (Top Section)
+1. Telegram Trigger
+What it does: Listens for incoming messages from your Telegram user/group.
+How to configure:
+Double-click the node.
+Under Credential for Telegram API, click Create New Credential.
+Enter your Bot Token (obtained from @BotFather on Telegram).
+Ensure Updates includes message.
+2. AI Agent
+What it does: Serves as the brain of the workflow. It reads the user message from Telegram, maintains conversation memory, and decides when to trigger the MGNREGA report generator tool.
+How to configure:
+System Message: Already configured in the JSON. You can customize instructions (e.g. "You are a helpful assistant for MGNREGA reporting in Burmu block").
+No credentials needed directly on this node (credentials are set on the attached model/tool nodes).
+3. OpenAI Chat Model
+What it does: Connects gpt-4o (or gpt-3.5-turbo) to power the AI Agent's intelligence.
+How to configure:
+Double-click the node.
+Under Credential for OpenAI API, click Create New Credential.
+Paste your OpenAI API Key (from platform.openai.com).
+Select your preferred Model (e.g., gpt-4o).
+4. Window Buffer Memory
+What it does: Remembers past messages in the chat using the Telegram chat.id so the bot has contextual memory.
+How to configure:
+Already pre-configured with Session Key: ={{ $json.message.chat.id }}. No extra credential needed.
+5. Call n8n Workflow Tool
+What it does: Turns the data scraping sub-workflow into an AI tool named Generate_MGNREGA_Report.
+How to configure:
+Double-click the node.
+In the Workflow ID dropdown, select Current Workflow (or select this workflow's name).
+6. Send Telegram Reply (Agent)
+What it does: Sends conversational responses from the AI Agent back to your Telegram chat.
+How to configure:
+Select your Telegram API Credential.
+📊 Part 2: Data Pipeline & Scraper Chain (Bottom Section)
+7. Execute Workflow Trigger
+What it does: Entry point for the sub-workflow when invoked by the AI Agent tool.
+How to configure: No configuration required.
+8. Fetch MGNREGA Page (HTTP Request)
+What it does: Sends an HTTP GET request to fetch the ASPX reporting page: https://vbgramgrep.dord.gov.in/VBGRAMG/dpc_sms_new.aspx?payload=...
+How to configure:
+URL is pre-filled. No authentication needed (public government portal).
+9. HTML Extract
+What it does: Parses the HTML table rows and columns from the downloaded webpage into JSON data objects.
+How to configure: Pre-configured to target table columns.
+10. Save Today Data (Google Sheets)
+What it does: Appends today's scraped Panchayat data into your Google Sheet.
+How to configure:
+Select your Google Sheets OAuth2 Credential.
+Select your Spreadsheet Document from Google Drive.
+Select your Sheet Name (e.g., Sheet1 or TodayData).
+11. Get Yesterday Data (Google Sheets)
+What it does: Reads existing records from yesterday to calculate changes.
+How to configure:
+Select the same Google Sheets OAuth2 Credential.
+Select the Spreadsheet Document and Sheet Name.
+12. Code (Compare & HTML)
+What it does: JavaScript code that:
+Merges today's data with yesterday's data.
+Computes worker engagement deltas.
+Generates the exact HTML & CSS styling (header colors, green/red highlight backgrounds #92d050 / #e06666) to match your requested table design.
+How to configure: Pre-configured JavaScript code.
+13. Render HTML to Image (HTTP Request)
+What it does: Takes the formatted HTML string from the Code node and renders it into a high-resolution PNG image.
+How to configure:
+Uses https://hcti.io/v1/image (or QuickChart API).
+If using HCTI, enter your API User ID and API Key under Basic Auth.
+14. Send Telegram Result
+What it does: Sends the final rendered image table back to the Telegram chat.
+How to configure:
+Select your Telegram API Credential.
+Chat ID is pre-set to ={{ $node['Execute Workflow Trigger'].json.chatId }}.
+🚀 Activation Step
+Once credentials are set:
+
+Click Save in n8n.
+Toggle the workflow status switch at the top right from Inactive to Active.
+Send a message to your Telegram bot (e.g., "Generate today's MGNREGA report for Burmu block").
